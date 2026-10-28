@@ -93,7 +93,87 @@ and a `profile/package.use.stable.mask` override).
   Enabling PCIe atomics (BIOS: Above-4G decoding / Re-Size BAR / slot config, if this
   board+CPU support it) would let assert-bearing kernels dispatch and remove the need for
   this flag entirely.
-- Optional source pin: `EGIT_OVERRIDE_COMMIT_ggml-org_llama.cpp=<sha>` in
-  `/etc/portage/env/sci-misc/llama-cpp` for reproducible builds.
+- Source pin (recommended -- this is a live `-9999` ebuild, so an unpinned emerge builds
+  whatever llama.cpp HEAD is that day): put
+  `EGIT_OVERRIDE_COMMIT_GGML_ORG_LLAMA_CPP=<sha>` in
+  `/etc/portage/env/sci-misc/llama-cpp` (the package-specific bashrc portage sources for
+  this package).
+  Note the *uppercase* name. `git-r3.eclass` builds the variable name from the git storage
+  dir `ggml-org_llama.cpp.git` -- strip `.git`, map non-alphanumerics to `_`, uppercase --
+  so `EGIT_OVERRIDE_COMMIT_GGML_ORG_LLAMA_CPP` is the only spelling it dereferences. The
+  lowercase dotted form previously documented here is not a valid shell identifier; portage
+  drops it silently and the pin is a no-op.
+  `emerge --info` evaluates global settings only, so it will not show a pin that lives just
+  in the per-package file. Mirror the same assignment into `/etc/portage/make.conf` (and add
+  the variable name to `/var/db/repos/gentoo/profiles/info_vars`) if you want
+  `emerge --info sci-misc/llama-cpp` to be able to confirm the pin.
 - Retire by removing the `package.env` line once upstream defaults to NDEBUG for this
   Gentoo build, or once the hardware does hostcall.
+
+---
+
+# OpenMP/libomp link failure (2026-10-28, fixed in the ebuild)
+
+`sudo emerge -DNu sci-misc/llama-cpp` (USE=`rocm openmp`) failed in the compile phase
+with `ninja` link errors on every tool binary:
+
+```
+ld.bfd: bin/libggml-cpu.so.0.27.0: undefined reference to `__kmpc_barrier'
+ld.bfd: bin/libggml-base.so.0.27.0: undefined reference to `omp_get_thread_num'
+```
+
+## Root cause
+
+Not a llama.cpp or ROCm bug per se — a CMake × hipcc interaction:
+
+1. The ebuild builds the *entire* project (C and C++) through `/usr/bin/hipcc`
+   (`rocm_use_hipcc`).
+2. CMake's `FindOpenMP` probes the compiler by linking a test program with `-v` and
+   parsing the implicit link libraries out of the verbose output.
+3. hipcc links via `clang-linker-wrapper --wrapper-verbose`, whose `-v` output prints
+   the raw `ld.bfd` command line with **separated** `-l <name>` tokens (`-l omp`,
+   `-l stdc++`, `-l m`, …) instead of the usual attached `-l<name>`.
+4. CMake's `cmake_parse_implicit_link_info` only understands attached `-l<name>`, so it
+   extracted **zero** implicit libraries (`CMakeFiles/CMakeConfigureLog.yaml`:
+   `implicit libs: []`) and concluded no OpenMP library was needed
+   (`OpenMP_C_LIB_NAMES`/`OpenMP_CXX_LIB_NAMES` = empty in CMakeCache).
+5. `OpenMP::OpenMP_C/CXX` therefore carried `INTERFACE_COMPILE_OPTIONS=-fopenmp=libomp`
+   only (Clang is not in the compiler list that also gets link options). Objects were
+   compiled with OpenMP pragmas (emitting `__kmpc_*`/`omp_*` calls) but **no link step
+   linked libomp** → undefined references at final link. (With `-Wl,--as-needed` even a
+   manually appended `-lomp` can be dropped on the exe link line, since the only
+   `__kmpc_*` references live in the shared libraries.)
+
+The same build with gcc or plain clang is unaffected (their `-v` output uses attached
+`-l<name>` tokens, so the runtime is detected normally).
+
+## Fix (in `llama-cpp-9999.ebuild`, gated on `rocm && openmp`)
+
+Pre-seed CMake's OpenMP detection with the known runtime:
+
+```
+mycmakeargs+=(
+    -DOpenMP_C_LIB_NAMES=omp
+    -DOpenMP_CXX_LIB_NAMES=omp
+    -DOpenMP_omp_LIBRARY="${EPREFIX}/usr/$(get_libdir)/libomp.so"
+)
+```
+
+Note the third variable is required: pre-seeding only the `*_LIB_NAMES` leaves
+`OpenMP_omp_LIBRARY` unset, which makes `find_package_handle_standard_args` report
+OpenMP *not found* and ggml silently falls back to `GGML_OPENMP_ENABLED=OFF` (no
+`-fopenmp`, no libomp — it links, but loses OpenMP parallelism).
+
+## Validation (2026-10-28)
+
+Reconfigured the existing failed build tree with the three `-D` vars and ran an
+incremental `ninja`: `libggml-base.so`/`libggml-cpu.so` link lines now carry
+`/usr/lib64/libomp.so`, `GGML_OPENMP_ENABLED=ON` stayed on, and the build completed
+`[53/53]` including `llama-server`, `llama-cli`, `llama-completion`.
+
+## Upstream bug reports to consider
+
+- **CMake**: `cmake_parse_implicit_link_info` should handle separated `-l <name>`
+  tokens (they come from a real, current driver's verbose output).
+- **ROCm/clang**: `clang-linker-wrapper --wrapper-verbose` should print attached
+  `-l<name>` tokens like plain `clang -v` does.

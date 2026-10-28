@@ -156,6 +156,25 @@ src_configure() {
 		)
 	fi
 
+	# 2026-10-28: CMake's FindOpenMP cannot detect the OpenMP runtime when the
+	# whole build is driven by hipcc (rocm_use_hipcc). The probe link's -v
+	# output goes through clang-linker-wrapper, which prints "-l <name>" as
+	# SEPARATE tokens; cmake_parse_implicit_link_info only understands
+	# "-l<name>", so it extracts zero implicit libraries (see
+	# CMakeFiles/CMakeConfigureLog.yaml: "implicit libs: []"). FindOpenMP then
+	# concludes no library is needed, OpenMP::OpenMP_C/CXX carry compile flags
+	# only, libomp never reaches any link line, and the final link dies with
+	# undefined __kmpc_*/omp_* references from libggml-cpu/ggml-base.
+	# Pre-seed the detection with the known runtime (verified: links pass,
+	# GGML_OPENMP_ENABLED stays ON).
+	if use rocm && use openmp; then
+		mycmakeargs+=(
+			-DOpenMP_C_LIB_NAMES=omp
+			-DOpenMP_CXX_LIB_NAMES=omp
+			-DOpenMP_omp_LIBRARY="${EPREFIX}/usr/$(get_libdir)/libomp.so"
+		)
+	fi
+
 	cmake_src_configure
 }
 
