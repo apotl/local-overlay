@@ -1,0 +1,13 @@
+--- a/core/main.cpp
++++ b/core/main.cpp
+@@ -31,6 +31,10 @@
+             rad::fleet::print_reference(stdout);
+             return 0;
+         }
++        if (!std::strcmp(argv[i], "--version")) {
++            printf("radiance %s\n", RAD_VERSION);
++            return 0;
++        }
+         if (!std::strcmp(argv[i], "--check")) { check = true; continue; }
+         if (!std::strcmp(argv[i], "--config") && i + 1 < argc && path.empty()) { path = argv[++i]; continue; }
+         return refuse_flags(argc, argv);

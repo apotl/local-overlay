@@ -1,0 +1,228 @@
+--- a/libr3d/r3d_attn_decode_h256.hip
++++ b/libr3d/r3d_attn_decode_h256.hip
+@@ -750,7 +750,7 @@
+ #pragma unroll
+                 for (int e = 0; e < 8; e += 2) pw[e >> 1] = D::pk(pf[e], pf[e + 1]);
+                 if (DOT2) {
+-                    const v2hf_dt one = {(__fp16)1.0f, (__fp16)1.0f};
++                    const v2hf_dt one = {(_Float16)1.0f, (_Float16)1.0f};
+ #pragma unroll
+                     for (int e = 0; e < 4; ++e)
+                         l_i = __builtin_amdgcn_fdot2(__builtin_bit_cast(v2hf_dt, pw[e]), one, l_i, false);
+--- a/libr3d/r3d_attn_prefill_h256.hip
++++ b/libr3d/r3d_attn_prefill_h256.hip
+@@ -786,8 +786,8 @@
+                 #pragma unroll
+                 for (int e = 0; e < 8; e += 2) pw[e >> 1] = D::pk(pf[e], pf[e + 1]);
+                 if (DOT2) {
+-                    typedef __fp16 v2hf_attn __attribute__((ext_vector_type(2)));
+-                    const v2hf_attn one = {(__fp16)1.0f, (__fp16)1.0f};
++                    typedef _Float16 v2hf_attn __attribute__((ext_vector_type(2)));
++                    const v2hf_attn one = {(_Float16)1.0f, (_Float16)1.0f};
+                     #pragma unroll
+                     for (int e = 0; e < 4; ++e)
+                         l_i = __builtin_amdgcn_fdot2(__builtin_bit_cast(v2hf_attn, pw[e]), one, l_i, false);
+--- a/libr3d/r3d_codecs.h
++++ b/libr3d/r3d_codecs.h
+@@ -336,7 +336,7 @@
+  * hardware's rounding. */
+ R3D_HD float dot2_f16x2(uint32_t a, uint32_t b, float acc) {
+ #if defined(__HIP_DEVICE_COMPILE__)
+-    typedef __fp16 v2h __attribute__((ext_vector_type(2)));
++    typedef _Float16 v2h __attribute__((ext_vector_type(2)));
+     return __builtin_amdgcn_fdot2(__builtin_bit_cast(v2h, a), __builtin_bit_cast(v2h, b), acc,
+                                   false);
+ #else
+--- a/libr3d/r3dh_attn_vit_h72.hip
++++ b/libr3d/r3dh_attn_vit_h72.hip
+@@ -342,7 +342,7 @@
+                 #pragma unroll
+                 for (int e = 0; e < 8; e += 2) pw[e >> 1] = D::pk(pv[e], pv[e + 1]);
+                 if (DOT2) {
+-                    const v2hf_dt one = {(__fp16)1.0f, (__fp16)1.0f};
++                    const v2hf_dt one = {(_Float16)1.0f, (_Float16)1.0f};
+                     #pragma unroll
+                     for (int e = 0; e < 4; ++e)
+                         l_i[b] = __builtin_amdgcn_fdot2(__builtin_bit_cast(v2hf_dt, pw[e]), one,
+--- a/libr3d/r3dh_attn_window.hip
++++ b/libr3d/r3dh_attn_window.hip
+@@ -940,7 +940,7 @@
+          * summed from the f16 words P.V actually multiplies. */
+         l *= corr;
+         {
+-            const v2hf_dt one = {(__fp16)1.0f, (__fp16)1.0f};
++            const v2hf_dt one = {(_Float16)1.0f, (_Float16)1.0f};
+ #pragma unroll
+             for (int e = 0; e < 4; ++e)
+                 l = __builtin_amdgcn_fdot2(__builtin_bit_cast(v2hf_dt, pw[e]), one, l, false);
+--- a/libr3d/r3dh_dt16.h
++++ b/libr3d/r3dh_dt16.h
+@@ -40,7 +40,7 @@
+ #include "r3dh_wmma.h"       // v16bf / v16hf / v8f, halo::mma, pk_bf16, pk_f16, f32_to_bf16
+ #include "r3dh_fp8_wmma.h"   // e4m3_pk: the exact e4m3 unpack (no fp8 convert insts on gfx11)
+ 
+-typedef __fp16 v2hf_dt __attribute__((ext_vector_type(2)));
++typedef _Float16 v2hf_dt __attribute__((ext_vector_type(2)));
+ 
+ // GROW = how many octaves the running row max may exceed the reference max before the
+ // accumulator must be rescaled, exactly as r4d_dt16.h defines it for each format.
+--- a/libr3d/r3dh_gemm_bf16_nt_m16.hip
++++ b/libr3d/r3dh_gemm_bf16_nt_m16.hip
+@@ -30,7 +30,7 @@
+ #define R3DH_GEMM16_MAX_M 16
+ 
+ typedef int    int4v  __attribute__((ext_vector_type(4)));
+-typedef __bf16 bf162  __attribute__((ext_vector_type(2)));   // v_dot2_f32_bf16 operand
++typedef short bf162  __attribute__((ext_vector_type(2)));   // v_dot2_f32_bf16 operand
+ 
+ template <int MT, int TEMPORAL>
+ __device__ __forceinline__ void r3dh_gemm_bf16_nt_m16_kernel_body(
+--- a/libr3d/r3dh_router_gemm_scatter.hip
++++ b/libr3d/r3dh_router_gemm_scatter.hip
+@@ -167,7 +167,7 @@
+  * row's data (no read past A) and dropped, and a narrower MT is what keeps M = 1 from paying for
+  * sixteen rows. One item is one (column, split); its partials land in MT floats of LDS, not 256.
+  */
+-typedef __bf16 rg_bf162 __attribute__((ext_vector_type(2)));   /* v_dot2_f32_bf16 operand */
++typedef short rg_bf162 __attribute__((ext_vector_type(2)));   /* v_dot2_f32_bf16 operand */
+ 
+ template <int MT>
+ __device__ __forceinline__ void rg_m16_phase(const uint16_t* __restrict__ A,
+--- a/libr3d/r3dh_wmma.h
++++ b/libr3d/r3dh_wmma.h
+@@ -49,8 +49,8 @@
+ #define R3DH_FP8_DEQ 1
+ #endif
+ 
+-typedef __bf16   v16bf __attribute__((ext_vector_type(16)));
+-typedef __fp16   v16hf __attribute__((ext_vector_type(16)));  // what the f16 WMMA builtin takes
++typedef short    v16bf __attribute__((ext_vector_type(16)));
++typedef _Float16 v16hf __attribute__((ext_vector_type(16)));  // what the f16 WMMA builtin takes
+ typedef float    v8f   __attribute__((ext_vector_type(8)));
+ typedef float    v2f   __attribute__((ext_vector_type(2)));
+ 
+--- a/libhalo/halo_attn_decode_h256_gqa6.hip
++++ b/libhalo/halo_attn_decode_h256_gqa6.hip
+@@ -706,7 +706,7 @@
+ #pragma unroll
+                 for (int e = 0; e < 8; e += 2) pw[e >> 1] = D::pk(pf[e], pf[e + 1]);
+                 if (DOT2) {
+-                    const v2hf_dt one = {(__fp16)1.0f, (__fp16)1.0f};
++                    const v2hf_dt one = {(_Float16)1.0f, (_Float16)1.0f};
+ #pragma unroll
+                     for (int e = 0; e < 4; ++e)
+                         l_i = __builtin_amdgcn_fdot2(__builtin_bit_cast(v2hf_dt, pw[e]), one, l_i, false);
+--- a/libhalo/halo_attn_dense_bf16.hip
++++ b/libhalo/halo_attn_dense_bf16.hip
+@@ -268,7 +268,7 @@
+             for (int e = 0; e < 8; e += 2)
+                 pw[e >> 1] = D::pk(ex2(sc[e] + soff), ex2(sc[e + 1] + soff));
+             // Row sum from the packed P, so the denominator matches the values P.V used.
+-            const v2hf_dt one = {(__fp16)1.0f, (__fp16)1.0f};
++            const v2hf_dt one = {(_Float16)1.0f, (_Float16)1.0f};
+             #pragma unroll
+             for (int e = 0; e < 4; ++e)
+                 l_i = __builtin_amdgcn_fdot2(__builtin_bit_cast(v2hf_dt, pw[e]), one, l_i, false);
+--- a/libhalo/halo_attn_paged_window.hip
++++ b/libhalo/halo_attn_paged_window.hip
+@@ -977,7 +977,7 @@
+          * summed from the f16 words P.V actually multiplies. */
+         l *= corr;
+         {
+-            const v2hf_dt one = {(__fp16)1.0f, (__fp16)1.0f};
++            const v2hf_dt one = {(_Float16)1.0f, (_Float16)1.0f};
+ #pragma unroll
+             for (int e = 0; e < 4; ++e)
+                 l = __builtin_amdgcn_fdot2(__builtin_bit_cast(v2hf_dt, pw[e]), one, l, false);
+--- a/libhalo/halo_attn_prefill_h256_gqa6.hip
++++ b/libhalo/halo_attn_prefill_h256_gqa6.hip
+@@ -782,8 +782,8 @@
+                 #pragma unroll
+                 for (int e = 0; e < 8; e += 2) pw[e >> 1] = D::pk(pf[e], pf[e + 1]);
+                 if (DOT2) {
+-                    typedef __fp16 v2hf_attn __attribute__((ext_vector_type(2)));
+-                    const v2hf_attn one = {(__fp16)1.0f, (__fp16)1.0f};
++                    typedef _Float16 v2hf_attn __attribute__((ext_vector_type(2)));
++                    const v2hf_attn one = {(_Float16)1.0f, (_Float16)1.0f};
+                     #pragma unroll
+                     for (int e = 0; e < 4; ++e)
+                         l_i = __builtin_amdgcn_fdot2(__builtin_bit_cast(v2hf_attn, pw[e]), one, l_i, false);
+--- a/libhalo/halo_attn_vit_h72_bf16.hip
++++ b/libhalo/halo_attn_vit_h72_bf16.hip
+@@ -341,7 +341,7 @@
+                 #pragma unroll
+                 for (int e = 0; e < 8; e += 2) pw[e >> 1] = D::pk(pv[e], pv[e + 1]);
+                 if (DOT2) {
+-                    const v2hf_dt one = {(__fp16)1.0f, (__fp16)1.0f};
++                    const v2hf_dt one = {(_Float16)1.0f, (_Float16)1.0f};
+                     #pragma unroll
+                     for (int e = 0; e < 4; ++e)
+                         l_i[b] = __builtin_amdgcn_fdot2(__builtin_bit_cast(v2hf_dt, pw[e]), one,
+--- a/libhalo/halo_dt16.h
++++ b/libhalo/halo_dt16.h
+@@ -37,7 +37,7 @@
+ #include "halo_wmma.h"       // v16bf / v16hf / v8f, halo::mma, pk_bf16, pk_f16, f32_to_bf16
+ #include "halo_fp8_wmma.h"   // e4m3_pk: the exact e4m3 unpack (no fp8 convert insts on gfx11)
+ 
+-typedef __fp16 v2hf_dt __attribute__((ext_vector_type(2)));
++typedef _Float16 v2hf_dt __attribute__((ext_vector_type(2)));
+ 
+ // GROW = how many octaves the running row max may exceed the reference max before the
+ // accumulator must be rescaled, exactly as r4d_dt16.h defines it for each format.
+--- a/libhalo/halo_gemm_bf16_nt_m16.hip
++++ b/libhalo/halo_gemm_bf16_nt_m16.hip
+@@ -29,7 +29,7 @@
+ #define HALO_GEMM16_MAX_M 16
+ 
+ typedef int    int4v  __attribute__((ext_vector_type(4)));
+-typedef __bf16 bf162  __attribute__((ext_vector_type(2)));   // v_dot2_f32_bf16 operand
++typedef short bf162  __attribute__((ext_vector_type(2)));   // v_dot2_f32_bf16 operand
+ 
+ template <int MT, int TEMPORAL>
+ __device__ __forceinline__ void halo_gemm_bf16_nt_m16_kernel_body(
+--- a/libhalo/halo_router_gemm_scatter.hip
++++ b/libhalo/halo_router_gemm_scatter.hip
+@@ -150,7 +150,7 @@
+  * row's data (no read past A) and dropped, and a narrower MT is what keeps M = 1 from paying for
+  * sixteen rows. One item is one (column, split); its partials land in MT floats of LDS, not 256.
+  */
+-typedef __bf16 rg_bf162 __attribute__((ext_vector_type(2)));   /* v_dot2_f32_bf16 operand */
++typedef short rg_bf162 __attribute__((ext_vector_type(2)));   /* v_dot2_f32_bf16 operand */
+ 
+ template <int MT, int R>
+ __device__ __forceinline__ void rg_m16_batch(const uint16_t* __restrict__ A,
+--- a/libhalo/halo_sam_attn_bf16.hip
++++ b/libhalo/halo_sam_attn_bf16.hip
+@@ -524,7 +524,7 @@
+ #pragma unroll
+             for (int e = 0; e < 8; e += 2)
+                 pw[e >> 1] = D::pk(ex2(sc[e] + soff), ex2(sc[e + 1] + soff));
+-            const v2hf_dt one = {(__fp16)1.0f, (__fp16)1.0f};
++            const v2hf_dt one = {(_Float16)1.0f, (_Float16)1.0f};
+ #pragma unroll
+             for (int e = 0; e < 4; ++e)
+                 l_i = __builtin_amdgcn_fdot2(__builtin_bit_cast(v2hf_dt, pw[e]), one, l_i, false);
+--- a/libhalo/halo_vsa.hip
++++ b/libhalo/halo_vsa.hip
+@@ -804,7 +804,7 @@
+                 const float a1 = I8 ? __builtin_fmaf(sc[e + 1], qs, soff) : sc[e + 1] + soff;
+                 pw[e >> 1] = D::pk(ex2(a0), ex2(a1));
+             }
+-            const v2hf_dt one = {(__fp16)1.0f, (__fp16)1.0f};
++            const v2hf_dt one = {(_Float16)1.0f, (_Float16)1.0f};
+ #pragma unroll
+             for (int e = 0; e < 4; ++e)
+                 l_i = __builtin_amdgcn_fdot2(__builtin_bit_cast(v2hf_dt, pw[e]), one, l_i, false);
+--- a/libhalo/halo_wmma.h
++++ b/libhalo/halo_wmma.h
+@@ -46,8 +46,8 @@
+ #define HALO_FP8_DEQ 1
+ #endif
+ 
+-typedef __bf16   v16bf __attribute__((ext_vector_type(16)));
+-typedef __fp16   v16hf __attribute__((ext_vector_type(16)));  // what the f16 WMMA builtin takes
++typedef short    v16bf __attribute__((ext_vector_type(16)));
++typedef _Float16 v16hf __attribute__((ext_vector_type(16)));  // what the f16 WMMA builtin takes
+ typedef float    v8f   __attribute__((ext_vector_type(8)));
+ typedef float    v2f   __attribute__((ext_vector_type(2)));
+ 

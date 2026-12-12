@@ -1,0 +1,80 @@
+diff --git a/libr3d/r3d_attn_decode_h256.hip b/libr3d/r3d_attn_decode_h256.hip
+index e69c8cc..f91ddb9 100644
+--- a/libr3d/r3d_attn_decode_h256.hip
++++ b/libr3d/r3d_attn_decode_h256.hip
+@@ -750,7 +750,7 @@ void r3dh_attn_decode_body(const HaloArgs& a, int splits)
+ #pragma unroll
+                 for (int e = 0; e < 8; e += 2) pw[e >> 1] = D::pk(pf[e], pf[e + 1]);
+                 if (DOT2) {
+-                    const v2hf_dt one = {(__fp16)1.0f, (__fp16)1.0f};
++                    const v2hf_dt one = {(_Float16)1.0f, (_Float16)1.0f};
+ #pragma unroll
+                     for (int e = 0; e < 4; ++e)
+                         l_i = __builtin_amdgcn_fdot2(__builtin_bit_cast(v2hf_dt, pw[e]), one, l_i, false);
+diff --git a/libr3d/r3d_attn_prefill_h256.hip b/libr3d/r3d_attn_prefill_h256.hip
+index d934725..89cf5d3 100644
+--- a/libr3d/r3d_attn_prefill_h256.hip
++++ b/libr3d/r3d_attn_prefill_h256.hip
+@@ -786,8 +786,8 @@ void r3dh_attn_prefill_kernel(const HaloArgs a)
+                 #pragma unroll
+                 for (int e = 0; e < 8; e += 2) pw[e >> 1] = D::pk(pf[e], pf[e + 1]);
+                 if (DOT2) {
+-                    typedef __fp16 v2hf_attn __attribute__((ext_vector_type(2)));
+-                    const v2hf_attn one = {(__fp16)1.0f, (__fp16)1.0f};
++                    typedef _Float16 v2hf_attn __attribute__((ext_vector_type(2)));
++                    const v2hf_attn one = {(_Float16)1.0f, (_Float16)1.0f};
+                     #pragma unroll
+                     for (int e = 0; e < 4; ++e)
+                         l_i = __builtin_amdgcn_fdot2(__builtin_bit_cast(v2hf_attn, pw[e]), one, l_i, false);
+diff --git a/libr3d/r3d_codecs.h b/libr3d/r3d_codecs.h
+index 6a60430..7a336ac 100644
+--- a/libr3d/r3d_codecs.h
++++ b/libr3d/r3d_codecs.h
+@@ -336,7 +336,7 @@ R3D_HD uint32_t i8x2_to_f16x2(uint32_t w) {
+  * hardware's rounding. */
+ R3D_HD float dot2_f16x2(uint32_t a, uint32_t b, float acc) {
+ #if defined(__HIP_DEVICE_COMPILE__)
+-    typedef __fp16 v2h __attribute__((ext_vector_type(2)));
++    typedef _Float16 v2h __attribute__((ext_vector_type(2)));
+     return __builtin_amdgcn_fdot2(__builtin_bit_cast(v2h, a), __builtin_bit_cast(v2h, b), acc,
+                                   false);
+ #else
+diff --git a/libr3d/r3dh_attn_window.hip b/libr3d/r3dh_attn_window.hip
+index 6ef18d6..6cf65f9 100644
+--- a/libr3d/r3dh_attn_window.hip
++++ b/libr3d/r3dh_attn_window.hip
+@@ -937,7 +937,7 @@ __global__ __launch_bounds__(kWThreads) void attn_wmma_kernel(AttnArgs A) {
+          * summed from the f16 words P.V actually multiplies. */
+         l *= corr;
+         {
+-            const v2hf_dt one = {(__fp16)1.0f, (__fp16)1.0f};
++            const v2hf_dt one = {(_Float16)1.0f, (_Float16)1.0f};
+ #pragma unroll
+             for (int e = 0; e < 4; ++e)
+                 l = __builtin_amdgcn_fdot2(__builtin_bit_cast(v2hf_dt, pw[e]), one, l, false);
+diff --git a/libr3d/r3dh_dt16.h b/libr3d/r3dh_dt16.h
+index d199209..c6ececf 100644
+--- a/libr3d/r3dh_dt16.h
++++ b/libr3d/r3dh_dt16.h
+@@ -35,7 +35,7 @@
+ #include "r3dh_wmma.h"       // v16bf / v16hf / v8f, halo::mma, pk_bf16, pk_f16, f32_to_bf16
+ #include "r3dh_fp8_wmma.h"   // e4m3_pk: the exact e4m3 unpack (no fp8 convert insts on gfx11)
+ 
+-typedef __fp16 v2hf_dt __attribute__((ext_vector_type(2)));
++typedef _Float16 v2hf_dt __attribute__((ext_vector_type(2)));
+ 
+ // GROW = how many octaves the running row max may exceed the reference max before the
+ // accumulator must be rescaled, exactly as r4d_dt16.h defines it for each format.
+diff --git a/libr3d/r3dh_router_gemm_scatter.hip b/libr3d/r3dh_router_gemm_scatter.hip
+index ad67140..4fdec48 100644
+--- a/libr3d/r3dh_router_gemm_scatter.hip
++++ b/libr3d/r3dh_router_gemm_scatter.hip
+@@ -163,7 +163,7 @@ __device__ __forceinline__ v8f rg_item(const uint16_t* __restrict__ A,
+  * row's data (no read past A) and dropped, and a narrower MT is what keeps M = 1 from paying for
+  * sixteen rows. One item is one (column, split); its partials land in MT floats of LDS, not 256.
+  */
+-typedef __bf16 rg_bf162 __attribute__((ext_vector_type(2)));   /* v_dot2_f32_bf16 operand */
++typedef short rg_bf162 __attribute__((ext_vector_type(2)));   /* v_dot2_f32_bf16 operand */
+ 
+ template <int MT>
+ __device__ __forceinline__ void rg_m16_phase(const uint16_t* __restrict__ A,
