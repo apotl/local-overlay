@@ -1,3 +1,18 @@
+diff --git a/kernelcommon/rad_gpu_wmma_gfx11.h b/kernelcommon/rad_gpu_wmma_gfx11.h
+index ce3fe01..f285d66 100644
+--- a/kernelcommon/rad_gpu_wmma_gfx11.h
++++ b/kernelcommon/rad_gpu_wmma_gfx11.h
+@@ -45,8 +45,8 @@
+ #define RAD_GFX11_FP8_DEQ 1
+ #endif
+ 
+-typedef __bf16   v16bf __attribute__((ext_vector_type(16)));
+-typedef __fp16   v16hf __attribute__((ext_vector_type(16)));  // what the f16 WMMA builtin takes
++typedef short    v16bf __attribute__((ext_vector_type(16)));
++typedef _Float16 v16hf __attribute__((ext_vector_type(16)));  // what the f16 WMMA builtin takes
+ typedef float    v8f   __attribute__((ext_vector_type(8)));
+ typedef float    v2f   __attribute__((ext_vector_type(2)));
+ 
 diff --git a/libr3d/r3d_attn_decode_h256.hip b/libr3d/r3d_attn_decode_h256.hip
 index e69c8cc..f91ddb9 100644
 --- a/libr3d/r3d_attn_decode_h256.hip
