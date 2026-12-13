@@ -82,12 +82,13 @@ src_prepare() {
 	# clang-23 amdgcn builtin operand types (llvm/llvm-project#182331): fdot2
 	# and f16 WMMA builtins now take _Float16 vectors; bf16 dot2 takes short.
 	# Rebased from radiance-2.7.0-clang23-amdgcn-operand-types.patch onto the
-	# acd90986 (2.9.0) pin: 6 libr3d files + kernelcommon/rad_gpu_wmma_gfx11.h
-	# (2.9.0 moved the WMMA fragment typedefs there from libr3d/r3dh_wmma.h,
-	# which is now a thin include shim - retype v16bf->short, v16hf->_Float16).
-	# r3d_common.h already used the clang-23 types; the
-	# vit_h72 / gemm_bf16_nt_m16 hunks are dropped (files gone in 2.9.0);
-	# libhalo hunks are irrelevant (not compiled for gfx1100).
+	# acd90986 (2.9.0) pin: 17 files = 6 libr3d + kernelcommon/rad_gpu_wmma_gfx11.h
+	# + 10 libhalo. 2.9.0 moved the WMMA fragment typedefs into
+	# kernelcommon/rad_gpu_wmma_gfx11.h (libr3d/r3dh_wmma.h and libhalo/halo_wmma.h
+	# are now thin shims) - retype v16bf->short, v16hf->_Float16 there. libhalo
+	# sources ARE compiled into libr3d (CMakeLists compiles ../libhalo directly),
+	# so its 10 cleanly-applying hunks stay; halo_wmma.h is covered via the shim.
+	# r3d_common.h and halo_gemm_wa16_nt_m64.hip already used clang-23 types.
 	eapply "${FILESDIR}/radiance-2.9.0-clang23-dot2-operands.patch"
 }
 

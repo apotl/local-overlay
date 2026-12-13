@@ -13,6 +13,138 @@ index ce3fe01..f285d66 100644
  typedef float    v8f   __attribute__((ext_vector_type(8)));
  typedef float    v2f   __attribute__((ext_vector_type(2)));
  
+diff --git a/libhalo/halo_attn_decode_h256_gqa6.hip b/libhalo/halo_attn_decode_h256_gqa6.hip
+index 9ccac52..4710105 100644
+--- a/libhalo/halo_attn_decode_h256_gqa6.hip
++++ b/libhalo/halo_attn_decode_h256_gqa6.hip
+@@ -704,7 +704,7 @@ void halo_attn_decode_body(const HaloArgs& a, int splits)
+ #pragma unroll
+                 for (int e = 0; e < 8; e += 2) pw[e >> 1] = D::pk(pf[e], pf[e + 1]);
+                 if (DOT2) {
+-                    const v2hf_dt one = {(__fp16)1.0f, (__fp16)1.0f};
++                    const v2hf_dt one = {(_Float16)1.0f, (_Float16)1.0f};
+ #pragma unroll
+                     for (int e = 0; e < 4; ++e)
+                         l_i = __builtin_amdgcn_fdot2(__builtin_bit_cast(v2hf_dt, pw[e]), one, l_i, false);
+diff --git a/libhalo/halo_attn_dense_bf16.hip b/libhalo/halo_attn_dense_bf16.hip
+index ba6b353..b9467c2 100644
+--- a/libhalo/halo_attn_dense_bf16.hip
++++ b/libhalo/halo_attn_dense_bf16.hip
+@@ -266,7 +266,7 @@ void halo_attn_dense_kernel(const uint16_t* __restrict__ gq, const uint16_t* __r
+             for (int e = 0; e < 8; e += 2)
+                 pw[e >> 1] = D::pk(ex2(sc[e] + soff), ex2(sc[e + 1] + soff));
+             // Row sum from the packed P, so the denominator matches the values P.V used.
+-            const v2hf_dt one = {(__fp16)1.0f, (__fp16)1.0f};
++            const v2hf_dt one = {(_Float16)1.0f, (_Float16)1.0f};
+             #pragma unroll
+             for (int e = 0; e < 4; ++e)
+                 l_i = __builtin_amdgcn_fdot2(__builtin_bit_cast(v2hf_dt, pw[e]), one, l_i, false);
+diff --git a/libhalo/halo_attn_paged_window.hip b/libhalo/halo_attn_paged_window.hip
+index 41d15f4..7b8ee5b 100644
+--- a/libhalo/halo_attn_paged_window.hip
++++ b/libhalo/halo_attn_paged_window.hip
+@@ -975,7 +975,7 @@ __global__ __launch_bounds__(kWThreads) void attn_wmma_kernel(AttnArgs A) {
+          * summed from the f16 words P.V actually multiplies. */
+         l *= corr;
+         {
+-            const v2hf_dt one = {(__fp16)1.0f, (__fp16)1.0f};
++            const v2hf_dt one = {(_Float16)1.0f, (_Float16)1.0f};
+ #pragma unroll
+             for (int e = 0; e < 4; ++e)
+                 l = __builtin_amdgcn_fdot2(__builtin_bit_cast(v2hf_dt, pw[e]), one, l, false);
+diff --git a/libhalo/halo_attn_prefill_h256_gqa6.hip b/libhalo/halo_attn_prefill_h256_gqa6.hip
+index 0261cbb..40e6683 100644
+--- a/libhalo/halo_attn_prefill_h256_gqa6.hip
++++ b/libhalo/halo_attn_prefill_h256_gqa6.hip
+@@ -780,8 +780,8 @@ void halo_attn_prefill_kernel(const HaloArgs a)
+                 #pragma unroll
+                 for (int e = 0; e < 8; e += 2) pw[e >> 1] = D::pk(pf[e], pf[e + 1]);
+                 if (DOT2) {
+-                    typedef __fp16 v2hf_attn __attribute__((ext_vector_type(2)));
+-                    const v2hf_attn one = {(__fp16)1.0f, (__fp16)1.0f};
++                    typedef _Float16 v2hf_attn __attribute__((ext_vector_type(2)));
++                    const v2hf_attn one = {(_Float16)1.0f, (_Float16)1.0f};
+                     #pragma unroll
+                     for (int e = 0; e < 4; ++e)
+                         l_i = __builtin_amdgcn_fdot2(__builtin_bit_cast(v2hf_attn, pw[e]), one, l_i, false);
+diff --git a/libhalo/halo_attn_vit_h72_bf16.hip b/libhalo/halo_attn_vit_h72_bf16.hip
+index 81f6c3b..7f4f5b5 100644
+--- a/libhalo/halo_attn_vit_h72_bf16.hip
++++ b/libhalo/halo_attn_vit_h72_bf16.hip
+@@ -339,7 +339,7 @@ void halo_attn_vit_kernel(const uint16_t* __restrict__ gq, const uint16_t* __res
+                 #pragma unroll
+                 for (int e = 0; e < 8; e += 2) pw[e >> 1] = D::pk(pv[e], pv[e + 1]);
+                 if (DOT2) {
+-                    const v2hf_dt one = {(__fp16)1.0f, (__fp16)1.0f};
++                    const v2hf_dt one = {(_Float16)1.0f, (_Float16)1.0f};
+                     #pragma unroll
+                     for (int e = 0; e < 4; ++e)
+                         l_i[b] = __builtin_amdgcn_fdot2(__builtin_bit_cast(v2hf_dt, pw[e]), one,
+diff --git a/libhalo/halo_dt16.h b/libhalo/halo_dt16.h
+index 1e6f274..c2d4b78 100644
+--- a/libhalo/halo_dt16.h
++++ b/libhalo/halo_dt16.h
+@@ -35,7 +35,7 @@
+ #include "halo_wmma.h"       // v16bf / v16hf / v8f, halo::mma, pk_bf16, pk_f16, f32_to_bf16
+ #include "halo_fp8_wmma.h"   // e4m3_pk: the exact e4m3 unpack (no fp8 convert insts on gfx11)
+ 
+-typedef __fp16 v2hf_dt __attribute__((ext_vector_type(2)));
++typedef _Float16 v2hf_dt __attribute__((ext_vector_type(2)));
+ 
+ // GROW = how many octaves the running row max may exceed the reference max before the
+ // accumulator must be rescaled, exactly as r4d_dt16.h defines it for each format.
+diff --git a/libhalo/halo_gemm_bf16_nt_m16.hip b/libhalo/halo_gemm_bf16_nt_m16.hip
+index 4da4a32..4d54095 100644
+--- a/libhalo/halo_gemm_bf16_nt_m16.hip
++++ b/libhalo/halo_gemm_bf16_nt_m16.hip
+@@ -29,7 +29,7 @@
+ #define HALO_GEMM16_MAX_M 16
+ 
+ typedef int    int4v  __attribute__((ext_vector_type(4)));
+-typedef __bf16 bf162  __attribute__((ext_vector_type(2)));   // v_dot2_f32_bf16 operand
++typedef short bf162  __attribute__((ext_vector_type(2)));   // v_dot2_f32_bf16 operand
+ 
+ template <int MT, int TEMPORAL>
+ __device__ __forceinline__ void halo_gemm_bf16_nt_m16_kernel_body(
+diff --git a/libhalo/halo_router_gemm_scatter.hip b/libhalo/halo_router_gemm_scatter.hip
+index d8a816f..efc0e3b 100644
+--- a/libhalo/halo_router_gemm_scatter.hip
++++ b/libhalo/halo_router_gemm_scatter.hip
+@@ -148,7 +148,7 @@ __device__ __forceinline__ v8f rg_item(const uint16_t* __restrict__ A,
+  * row's data (no read past A) and dropped, and a narrower MT is what keeps M = 1 from paying for
+  * sixteen rows. One item is one (column, split); its partials land in MT floats of LDS, not 256.
+  */
+-typedef __bf16 rg_bf162 __attribute__((ext_vector_type(2)));   /* v_dot2_f32_bf16 operand */
++typedef short rg_bf162 __attribute__((ext_vector_type(2)));   /* v_dot2_f32_bf16 operand */
+ 
+ template <int MT, int R>
+ __device__ __forceinline__ void rg_m16_batch(const uint16_t* __restrict__ A,
+diff --git a/libhalo/halo_sam_attn_bf16.hip b/libhalo/halo_sam_attn_bf16.hip
+index 456aa9b..78bc2e0 100644
+--- a/libhalo/halo_sam_attn_bf16.hip
++++ b/libhalo/halo_sam_attn_bf16.hip
+@@ -520,7 +520,7 @@ __global__ __launch_bounds__(NQB * 32) void sam_attn_wmma_kernel(
+ #pragma unroll
+             for (int e = 0; e < 8; e += 2)
+                 pw[e >> 1] = D::pk(ex2(sc[e] + soff), ex2(sc[e + 1] + soff));
+-            const v2hf_dt one = {(__fp16)1.0f, (__fp16)1.0f};
++            const v2hf_dt one = {(_Float16)1.0f, (_Float16)1.0f};
+ #pragma unroll
+             for (int e = 0; e < 4; ++e)
+                 l_i = __builtin_amdgcn_fdot2(__builtin_bit_cast(v2hf_dt, pw[e]), one, l_i, false);
+diff --git a/libhalo/halo_vsa.hip b/libhalo/halo_vsa.hip
+index 985a7cd..a0a29f0 100644
+--- a/libhalo/halo_vsa.hip
++++ b/libhalo/halo_vsa.hip
+@@ -802,7 +802,7 @@ void vsa_attn_kernel(
+                 const float a1 = I8 ? __builtin_fmaf(sc[e + 1], qs, soff) : sc[e + 1] + soff;
+                 pw[e >> 1] = D::pk(ex2(a0), ex2(a1));
+             }
+-            const v2hf_dt one = {(__fp16)1.0f, (__fp16)1.0f};
++            const v2hf_dt one = {(_Float16)1.0f, (_Float16)1.0f};
+ #pragma unroll
+             for (int e = 0; e < 4; ++e)
+                 l_i = __builtin_amdgcn_fdot2(__builtin_bit_cast(v2hf_dt, pw[e]), one, l_i, false);
 diff --git a/libr3d/r3d_attn_decode_h256.hip b/libr3d/r3d_attn_decode_h256.hip
 index e69c8cc..f91ddb9 100644
 --- a/libr3d/r3d_attn_decode_h256.hip
